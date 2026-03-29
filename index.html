@@ -1,0 +1,226 @@
+ <!DOCTYPE html>
+<html>
+<head>
+    <title>Weather GOD LEVEL</title>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(270deg, #141E30, #243B55);
+            background-size: 400% 400%;
+            animation: gradientBG 10s ease infinite;
+            color: white;
+        }
+
+        @keyframes gradientBG {
+            0% {background-position: 0% 50%;}
+            50% {background-position: 100% 50%;}
+            100% {background-position: 0% 50%;}
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: auto;
+            margin-top: 40px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 42px;
+        }
+
+        .search-box {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        input, select {
+            padding: 14px;
+            border-radius: 30px;
+            border: none;
+            outline: none;
+        }
+
+        input { width: 220px; }
+        select { width: 150px; }
+
+        button {
+            padding: 14px 20px;
+            border: none;
+            border-radius: 30px;
+            background: linear-gradient(45deg, #ff9800, #ff5722);
+            color: white;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        button:hover {
+            transform: scale(1.1);
+        }
+
+        #current {
+            margin-top: 30px;
+            font-size: 22px;
+        }
+
+        .forecast {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 30px;
+        }
+
+        .card {
+            background: rgba(255,255,255,0.15);
+            backdrop-filter: blur(15px);
+            margin: 12px;
+            padding: 20px;
+            border-radius: 20px;
+            width: 160px;
+            transition: 0.3s;
+        }
+
+        .card:hover {
+            transform: scale(1.1) rotate(1deg);
+        }
+
+        img { width: 70px; }
+
+        .toggle {
+            margin-top: 15px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .dark {
+            background: #000 !important;
+        }
+
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+    <h1>🌍 Weather GOD LEVEL</h1>
+
+    <div class="search-box">
+        <input type="text" id="city" placeholder="Search any city...">
+
+        <select id="country">
+            <option value="">Country</option>
+            <option value="IN">India</option>
+            <option value="US">USA</option>
+            <option value="GB">UK</option>
+            <option value="CA">Canada</option>
+            <option value="AU">Australia</option>
+        </select>
+
+        <button onclick="getWeather()">🔍</button>
+        <button onclick="getLocationWeather()">📍</button>
+    </div>
+
+    <div class="toggle" onclick="toggleMode()">🌙 Toggle Dark Mode</div>
+
+    <div id="current"></div>
+    <canvas id="chart" width="400" height="200"></canvas>
+    <div class="forecast" id="forecast"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+const APIkey = "5d7ddb05af9a524454de80781928d1d3";
+
+function toggleMode() {
+    document.body.classList.toggle("dark");
+}
+
+function speakWeather(text) {
+    const speech = new SpeechSynthesisUtterance(text);
+    window.speechSynthesis.speak(speech);
+}
+
+async function getWeather() {
+    let city = document.getElementById("city").value;
+    let country = document.getElementById("country").value;
+
+    if (!city) return alert("Enter city");
+
+    let query = country ? `${city},${country}` : city;
+    fetchWeather(query);
+}
+
+async function getLocationWeather() {
+    navigator.geolocation.getCurrentPosition(pos => {
+        fetchWeather(`${pos.coords.latitude},${pos.coords.longitude}`, true);
+    });
+}
+
+async function fetchWeather(query, isCoords=false) {
+
+    let currentURL = isCoords
+        ? `https://api.openweathermap.org/data/2.5/weather?lat=${query.split(',')[0]}&lon=${query.split(',')[1]}&appid=${APIkey}&units=metric`
+        : `https://api.openweathermap.org/data/2.5/weather?q=${query}&appid=${APIkey}&units=metric`;
+
+    let forecastURL = isCoords
+        ? `https://api.openweathermap.org/data/2.5/forecast?lat=${query.split(',')[0]}&lon=${query.split(',')[1]}&appid=${APIkey}&units=metric`
+        : `https://api.openweathermap.org/data/2.5/forecast?q=${query}&appid=${APIkey}&units=metric`;
+
+    let currentData = await (await fetch(currentURL)).json();
+
+    if (currentData.cod != 200) return alert("City not found");
+
+    document.getElementById("current").innerHTML = `
+        <h2>${currentData.name}</h2>
+        <img src="https://openweathermap.org/img/wn/${currentData.weather[0].icon}@2x.png">
+        <p><strong>${currentData.main.temp}°C</strong></p>
+        <p>${currentData.weather[0].description}</p>
+    `;
+
+    speakWeather(`Weather in ${currentData.name} is ${currentData.weather[0].description}`);
+
+    let forecastData = await (await fetch(forecastURL)).json();
+
+    let temps = [];
+    let labels = [];
+    let html = "";
+
+    for (let i = 0; i < forecastData.list.length; i += 8) {
+        let d = forecastData.list[i];
+        let date = new Date(d.dt_txt).toLocaleDateString();
+
+        temps.push(d.main.temp);
+        labels.push(date);
+
+        html += `
+        <div class="card">
+            <h4>${date}</h4>
+            <img src="https://openweathermap.org/img/wn/${d.weather[0].icon}.png">
+            <p><strong>${d.main.temp}°C</strong></p>
+            <p>${d.weather[0].main}</p>
+        </div>`;
+    }
+
+    document.getElementById("forecast").innerHTML = html;
+
+    new Chart(document.getElementById("chart"), {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Temperature °C',
+                data: temps
+            }]
+        }
+    });
+}
+</script>
+
+</body>
+</html>
